@@ -1,61 +1,84 @@
-# Good and Bad Tests
+# Choosing the Test Level
 
-## Good Tests
+## Integration Test
 
-**Integration-style**: Test through real interfaces, not mocks of internal parts.
+Use an integration test for behavior that crosses meaningful boundaries.
 
 ```typescript
-// GOOD: Tests observable behavior
-test("user can checkout with valid cart", async () => {
-  const cart = createCart();
-  cart.add(product);
-  const result = await checkout(cart, paymentMethod);
-  expect(result.status).toBe("confirmed");
-});
+test("user can checkout with a valid cart", async () => {
+  const cart = createCart()
+  cart.add(product)
+
+  const result = await checkout(cart, paymentMethod)
+
+  expect(result.status).toBe("confirmed")
+})
 ```
 
-Characteristics:
+Good integration tests:
 
-- Tests behavior users/callers care about
-- Uses public API only
-- Survives internal refactors
-- Describes WHAT, not HOW
-- One logical assertion per test
+- Exercise a public API or workflow.
+- Use real application modules and infrastructure where practical.
+- Verify an outcome callers care about.
+- Survive changes to internal decomposition.
 
-## Bad Tests
+## Unit Test
 
-**Implementation-detail tests**: Coupled to internal structure.
+Use a unit test for nontrivial logic that is naturally isolated.
 
 ```typescript
-// BAD: Tests implementation details
+test("volume discount applies at the threshold", () => {
+  expect(calculateDiscount({ quantity: 10, unitPrice: 100 })).toBe(100)
+})
+```
+
+Good unit tests:
+
+- Cover deterministic rules, calculations, parsers, or state transitions.
+- Need little or no mocking.
+- Exercise edge cases that would be awkward to diagnose only through a larger integration test.
+- Test a public function or object rather than private helpers.
+
+## No New Test
+
+A new test is usually unnecessary for a mechanical change already protected elsewhere.
+
+```typescript
+const getDisplayName = (user: User) => user.displayName
+```
+
+Do not add a unit test solely to repeat that assignment when the type system and existing caller coverage already protect it. Run the relevant existing checks and explain the decision briefly.
+
+Do add a test if apparently simple code carries a meaningful invariant, risk, or regression history.
+
+## Bad Test
+
+Avoid tests coupled to internal structure.
+
+```typescript
 test("checkout calls paymentService.process", async () => {
-  const mockPayment = jest.mock(paymentService);
-  await checkout(cart, payment);
-  expect(mockPayment.process).toHaveBeenCalledWith(cart.total);
-});
+  const payment = mockPaymentService()
+
+  await checkout(cart, payment)
+
+  expect(payment.process).toHaveBeenCalledWith(cart.total)
+})
 ```
 
 Red flags:
 
-- Mocking internal collaborators
-- Testing private methods
-- Asserting on call counts/order
-- Test breaks when refactoring without behavior change
-- Test name describes HOW not WHAT
-- Verifying through external means instead of interface
+- Mocking internal collaborators.
+- Testing private methods.
+- Asserting internal call counts or order.
+- Breaking during a behavior-preserving refactor.
+- A test name that describes how the implementation works instead of what callers observe.
+
+Prefer verifying the public outcome:
 
 ```typescript
-// BAD: Bypasses interface to verify
-test("createUser saves to database", async () => {
-  await createUser({ name: "Alice" });
-  const row = await db.query("SELECT * FROM users WHERE name = ?", ["Alice"]);
-  expect(row).toBeDefined();
-});
+test("created user is retrievable", async () => {
+  const user = await createUser({ name: "Alice" })
 
-// GOOD: Verifies through interface
-test("createUser makes user retrievable", async () => {
-  const user = await createUser({ name: "Alice" });
-  const retrieved = await getUser(user.id);
-  expect(retrieved.name).toBe("Alice");
-});
+  expect(await getUser(user.id)).toMatchObject({ name: "Alice" })
+})
 ```

@@ -1,107 +1,80 @@
 ---
 name: tdd
-description: Test-driven development with red-green-refactor loop. Use when user wants to build features or fix bugs using TDD, mentions "red-green-refactor", wants integration tests, or asks for test-first development.
+description: Choose an appropriate test level and use red-green-refactor when test-first work is requested. Use when the user asks for TDD, red-green-refactor, test-first development, integration tests, or help deciding coverage. Prefer integration tests for meaningful behavior across boundaries, unit tests for nontrivial isolated logic requiring little or no mocking, and no new test for trivial behavior adequately covered by types or existing tests.
 ---
 
-# Test-Driven Development
+# Pragmatic Test Strategy and TDD
 
-## Philosophy
+## Principle
 
-**Core principle**: Tests should verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't.
+Tests are maintenance code. Add a test when it meaningfully protects observable behavior from regression; do not create tests merely because code changed.
 
-**Good tests** are integration-style: they exercise real code paths through public APIs. They describe _what_ the system does, not _how_ it does it. A good test reads like a specification - "user can checkout with valid cart" tells you exactly what capability exists. These tests survive refactors because they don't care about internal structure.
+Prefer tests through public interfaces. A useful test should survive internal refactoring and fail when caller-visible behavior breaks.
 
-**Bad tests** are coupled to implementation. They mock internal collaborators, test private methods, or verify through external means (like querying a database directly instead of using the interface). The warning sign: your test breaks when you refactor, but behavior hasn't changed. If you rename an internal function and tests fail, those tests were testing implementation, not behavior.
+## Choose the Test Level First
 
-See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
+Before writing a test, choose one of these outcomes and state the reason briefly.
 
-## Anti-Pattern: Horizontal Slices
+### No New Test
 
-**DO NOT write all tests first, then all implementation.** This is "horizontal slicing" - treating RED as "write all tests" and GREEN as "write all code."
+Skip a new test when the changed behavior is trivial and another mechanism already provides enough confidence, for example:
 
-This produces **crap tests**:
+- Straight-line wiring, a simple getter, or a mechanical mapping with no meaningful branch or invariant.
+- A constraint enforced completely by the type system, schema, compiler, or existing test.
+- The exact outcome is already exercised by an existing integration test.
+- The proposed test would only restate the implementation or assert collaborator calls.
 
-- Tests written in bulk test _imagined_ behavior, not _actual_ behavior
-- You end up testing the _shape_ of things (data structures, function signatures) rather than user-facing behavior
-- Tests become insensitive to real changes - they pass when behavior breaks, fail when behavior is fine
-- You outrun your headlights, committing to test structure before understanding the implementation
+Still run the relevant existing checks. Do not use “trivial” to skip coverage for permissions, money, persistence, concurrency, data loss, security, or other high-risk behavior.
 
-**Correct approach**: Vertical slices via tracer bullets. One test → one implementation → repeat. Each test responds to what you learned from the previous cycle. Because you just wrote the code, you know exactly what behavior matters and how to verify it.
+### Unit Test
 
-```
-WRONG (horizontal):
-  RED:   test1, test2, test3, test4, test5
-  GREEN: impl1, impl2, impl3, impl4, impl5
+Use a unit test for nontrivial, isolated logic when:
 
-RIGHT (vertical):
-  RED→GREEN: test1→impl1
-  RED→GREEN: test2→impl2
-  RED→GREEN: test3→impl3
-  ...
-```
+- The subject is deterministic and has a small public interface.
+- Its rules, state transitions, parsing, calculation, or edge cases deserve focused coverage.
+- It requires little or no mocking and no complex fixture graph.
 
-## Workflow
+If isolating the subject requires several mocked internal collaborators or assertions about call order, use an integration test instead.
 
-### 1. Planning
+### Integration Test
 
-Before writing any code:
+Prefer an integration test when meaningful behavior crosses boundaries such as:
 
-- [ ] Confirm with user what interface changes are needed
-- [ ] Confirm with user which behaviors to test (prioritize)
-- [ ] Identify opportunities for [deep modules](deep-modules.md) (small interface, deep implementation)
-- [ ] Design interfaces for [testability](interface-design.md)
-- [ ] List the behaviors to test (not implementation steps)
-- [ ] Get user approval on the plan
+- Multiple application modules or services.
+- Persistence, serialization, queues, events, or external adapters.
+- Authentication, authorization, workflows, or dependency layers.
+- A public API whose contract matters more than its internal decomposition.
 
-Ask: "What should the public interface look like? Which behaviors are most important to test?"
+Use real local implementations, test databases, or Testcontainers where practical. Fake only genuinely external or nondeterministic boundaries. See [mocking.md](mocking.md).
 
-**You can't test everything.** Confirm with the user exactly which behaviors matter most. Focus testing effort on critical paths and complex logic, not every possible edge case.
+See [tests.md](tests.md) for examples of each decision.
 
-### 2. Tracer Bullet
+## TDD Workflow
 
-Write ONE test that confirms ONE thing about the system:
+Use red-green-refactor when the user explicitly requests test-first development or repository guidance requires it.
 
-```
-RED:   Write test for first behavior → test fails
-GREEN: Write minimal code to pass → test passes
-```
+1. Select one meaningful observable behavior.
+2. Write one test at the chosen level and confirm it fails for the intended reason.
+3. Implement the minimum behavior needed to make it pass.
+4. Refactor only while green, then run the relevant tests again.
+5. Repeat vertically for the next valuable behavior.
 
-This is your tracer bullet - proves the path works end-to-end.
+Do not write the entire test suite before implementation. Let each completed slice inform the next one.
 
-### 3. Incremental Loop
+## Planning
 
-For each remaining behavior:
+- Inspect existing coverage and repository test conventions before adding a new test level.
+- Prefer the smallest test that proves meaningful behavior, not the smallest test by isolation.
+- Ask the user only when test scope materially changes delivery cost or risk and cannot be inferred from repository guidance.
+- Design public interfaces for testability when needed; see [interface-design.md](interface-design.md) and [deep-modules.md](deep-modules.md).
+- Use [refactoring.md](refactoring.md) after reaching green.
 
-```
-RED:   Write next test → fails
-GREEN: Minimal code to pass → passes
-```
+## Checklist
 
-Rules:
-
-- One test at a time
-- Only enough code to pass current test
-- Don't anticipate future tests
-- Keep tests focused on observable behavior
-
-### 4. Refactor
-
-After all tests pass, look for [refactor candidates](refactoring.md):
-
-- [ ] Extract duplication
-- [ ] Deepen modules (move complexity behind simple interfaces)
-- [ ] Apply SOLID principles where natural
-- [ ] Consider what new code reveals about existing code
-- [ ] Run tests after each refactor step
-
-**Never refactor while RED.** Get to GREEN first.
-
-## Checklist Per Cycle
-
-```
-[ ] Test describes behavior, not implementation
-[ ] Test uses public interface only
-[ ] Test would survive internal refactor
-[ ] Code is minimal for this test
-[ ] No speculative features added
-```
+- [ ] The test protects behavior worth maintaining.
+- [ ] The chosen level matches the behavior boundary.
+- [ ] A unit test needs little or no mocking.
+- [ ] An integration test exercises a real public path.
+- [ ] The test avoids private methods and internal call assertions.
+- [ ] The test would survive a behavior-preserving refactor.
+- [ ] If no test was added, the reason is concrete and existing checks still run.
