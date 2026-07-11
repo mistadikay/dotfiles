@@ -5,8 +5,8 @@ echo "└── Installing Homebrew"
 
 # add brew to PATH
 echo >> /Users/deniskoltsov/.zprofile
-echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> /Users/deniskoltsov/.zprofile
-eval "$(/opt/homebrew/bin/brew shellenv)"
+echo 'eval "$(/opt/homebrew/bin/brew shellenv zsh)"' >> /Users/deniskoltsov/.zprofile
+eval "$(/opt/homebrew/bin/brew shellenv bash)"
 
 brew upgrade
 
